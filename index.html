@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KIGALI POPULATION DENSITY HEAT MAP — 2022 Census</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #0d1117;
+    color: #e6edf3;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── HEADER ── */
+  #header {
+    background: linear-gradient(135deg, #1a1f2e 0%, #0d1117 100%);
+    border-bottom: 1px solid #30363d;
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    z-index: 1000;
+  }
+  #header h1 {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f0f6fc;
+    letter-spacing: 0.5px;
+  }
+  #header h1 span { color: #58a6ff; }
+  #header .subtitle { font-size: 11px; color: #8b949e; margin-top: 2px; }
+  #header .badge {
+    background: #21262d;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11px;
+    color: #79c0ff;
+  }
+
+  /* ── MAP ── */
+  #map { flex: 1; width: 100%; position: relative; }
+
+  /* ── LEGEND ── */
+  #legend {
+    position: absolute;
+    bottom: 30px;
+    right: 12px;
+    z-index: 1000;
+    background: rgba(13, 17, 23, 0.92);
+    border: 1px solid #30363d;
+    border-radius: 10px;
+    padding: 14px 16px;
+    min-width: 200px;
+    backdrop-filter: blur(8px);
+  }
+  #legend h3 {
+    font-size: 12px;
+    font-weight: 700;
+    color: #f0f6fc;
+    margin-bottom: 8px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+  .legend-gradient {
+    height: 14px;
+    border-radius: 4px;
+    background: linear-gradient(to right, #0000ff, #00ff00, #ffff00, #ff8800, #ff0000);
+    margin-bottom: 4px;
+  }
+  .legend-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: #8b949e;
+    margin-bottom: 10px;
+  }
+  .legend-sep { border-top: 1px solid #30363d; margin: 8px 0; }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 5px;
+    font-size: 11px;
+    color: #c9d1d9;
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* ── CONTROLS — centred horizontally at top ── */
+  #controls {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1000;
+    background: rgba(13, 17, 23, 0.92);
+    border: 1px solid #30363d;
+    border-radius: 10px;
+    padding: 12px 16px;
+    width: 420px;
+    backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  #controls .ctrl-inner {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  #controls .ctrl-sliders { flex: 1; }
+  #controls .ctrl-checks  { flex: 0 0 auto; padding-top: 2px; }
+  #controls h3 {
+    font-size: 11px;
+    font-weight: 700;
+    color: #8b949e;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+  }
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    gap: 8px;
+  }
+  .ctrl-row label { font-size: 11px; color: #c9d1d9; flex: 1; }
+  .ctrl-row input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 4px;
+    border-radius: 2px;
+    background: #30363d;
+    outline: none;
+  }
+  .ctrl-row input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: #58a6ff;
+    cursor: pointer;
+  }
+  .ctrl-row .val {
+    font-size: 11px;
+    color: #58a6ff;
+    min-width: 24px;
+    text-align: right;
+  }
+  .ctrl-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: #c9d1d9;
+    margin-bottom: 4px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .ctrl-toggle input[type=checkbox] { accent-color: #58a6ff; }
+
+  /* ── STATS PANEL ── */
+  #stats {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 1000;
+    background: rgba(13, 17, 23, 0.92);
+    border: 1px solid #30363d;
+    border-radius: 10px;
+    padding: 12px 14px;
+    min-width: 200px;
+    backdrop-filter: blur(8px);
+  }
+  #stats h3 {
+    font-size: 11px;
+    font-weight: 700;
+    color: #8b949e;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+  }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 5px;
+  }
+  .stat-label { font-size: 11px; color: #8b949e; }
+  .stat-value { font-size: 12px; font-weight: 600; color: #79c0ff; }
+  .stat-sep { border-top: 1px solid #30363d; margin: 6px 0; }
+  .top-sector {
+    font-size: 10px;
+    color: #c9d1d9;
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .top-sector .rank { color: #ff7b72; font-weight: 700; margin-right: 4px; }
+  .top-sector .dens { color: #f0883e; font-size: 9.5px; }
+
+  /* ── POPUP customisation ── */
+  .leaflet-popup-content-wrapper {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 10px;
+    color: #e6edf3;
+    font-size: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  .leaflet-popup-tip { background: #161b22; }
+  .popup-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #58a6ff;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #30363d;
+  }
+  .popup-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 14px;
+  }
+  .popup-item label { color: #8b949e; font-size: 10px; display: block; }
+  .popup-item span  { color: #e6edf3; font-weight: 600; }
+  .popup-density { color: #f0883e !important; font-size: 14px !important; }
+  .popup-bar {
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px solid #30363d;
+  }
+  .popup-bar label { color: #8b949e; font-size: 10px; margin-bottom: 4px; display: block; }
+  .bar-track { background: #21262d; border-radius: 3px; height: 7px; overflow: hidden; }
+  .bar-fill  { height: 100%; border-radius: 3px; transition: width 0.4s; }
+
+  /* ── HOVER TOOLTIP ── */
+  #hover-tooltip {
+    position: fixed;
+    z-index: 2000;
+    pointer-events: none;
+    background: rgba(13, 17, 23, 0.97);
+    border: 1px solid #30363d;
+    border-radius: 10px;
+    padding: 10px 13px;
+    min-width: 200px;
+    max-width: 240px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    font-family: 'Segoe UI', Arial, sans-serif;
+  }
+  #hover-tooltip.visible { opacity: 1; }
+  .ht-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #58a6ff;
+    margin-bottom: 2px;
+  }
+  .ht-district {
+    font-size: 10px;
+    color: #8b949e;
+    margin-bottom: 8px;
+  }
+  .ht-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 4px;
+  }
+  .ht-label { font-size: 10px; color: #8b949e; }
+  .ht-val   { font-size: 11px; font-weight: 600; color: #e6edf3; }
+  .ht-density { color: #f0883e !important; font-size: 13px !important; }
+  .ht-bar-wrap { margin-top: 7px; padding-top: 6px; border-top: 1px solid #21262d; }
+  .ht-bar-label { font-size: 9px; color: #8b949e; margin-bottom: 3px; }
+  .ht-track { background: #21262d; border-radius: 3px; height: 6px; overflow: hidden; }
+  .ht-fill  { height: 100%; border-radius: 3px; }
+  .ht-pct   { font-size: 9px; color: #8b949e; margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div>
+    <h1>🇷🇼 <span>KIGALI</span> POPULATION DENSITY HEATMAP</h1>
+    <div class="subtitle">35 Sectors · 2022 National Census · Intensity = Population ÷ Area (km²)</div>
+  </div>
+  <div class="badge">Source: NISR Rwanda 2022 Census</div>
+</div>
+
+<div id="map">
+
+  <!-- CONTROLS — centred top -->
+  <div id="controls">
+    <h3 style="font-size:11px;font-weight:700;color:#8b949e;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;">⚙ Heatmap Controls</h3>
+    <div class="ctrl-inner">
+      <!-- sliders -->
+      <div class="ctrl-sliders">
+        <div class="ctrl-row">
+          <label>Radius</label>
+          <input type="range" id="radiusSlider" min="10" max="80" value="38" oninput="updateHeat()">
+          <span class="val" id="radiusVal">38</span>
+        </div>
+        <div class="ctrl-row">
+          <label>Blur</label>
+          <input type="range" id="blurSlider" min="5" max="60" value="28" oninput="updateHeat()">
+          <span class="val" id="blurVal">28</span>
+        </div>
+        <div class="ctrl-row">
+          <label>Opacity</label>
+          <input type="range" id="opacitySlider" min="1" max="10" value="8" oninput="updateHeat()">
+          <span class="val" id="opacityVal">0.8</span>
+        </div>
+      </div>
+      <!-- checkboxes -->
+      <div class="ctrl-checks">
+        <label class="ctrl-toggle" style="white-space:nowrap;">
+          <input type="checkbox" id="toggleBoundaries" checked onchange="toggleBound()"> Boundaries
+        </label>
+        <label class="ctrl-toggle" style="white-space:nowrap;">
+          <input type="checkbox" id="toggleLabels" checked onchange="toggleLabels()"> Labels
+        </label>
+        <label class="ctrl-toggle" style="white-space:nowrap;">
+          <input type="checkbox" id="toggleSatellite" onchange="toggleBasemap()"> Satellite
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div id="stats">
+    <h3>📊 Summary Statistics</h3>
+    <div class="stat-row">
+      <span class="stat-label">Total Population</span>
+      <span class="stat-value">1,636,414</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Sectors</span>
+      <span class="stat-value">35</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Max Density</span>
+      <span class="stat-value">16,153 /km²</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Min Density</span>
+      <span class="stat-value">289 /km²</span>
+    </div>
+    <div class="stat-sep"></div>
+    <div style="font-size:10px;color:#8b949e;margin-bottom:5px;">▲ TOP 5 DENSEST SECTORS</div>
+    <div class="top-sector"><span><span class="rank">1.</span>Kimisagara</span><span class="dens">16,153 /km²</span></div>
+    <div class="top-sector"><span><span class="rank">2.</span>Nyakabanda</span><span class="dens">11,832 /km²</span></div>
+    <div class="top-sector"><span><span class="rank">3.</span>Muhima</span><span class="dens">11,266 /km²</span></div>
+    <div class="top-sector"><span><span class="rank">4.</span>Gatenga</span><span class="dens">11,181 /km²</span></div>
+    <div class="top-sector"><span><span class="rank">5.</span>Gitega</span><span class="dens">8,889 /km²</span></div>
+  </div>
+
+</div>
+
+<!-- HOVER TOOLTIP -->
+<div id="hover-tooltip">
+  <div class="ht-name" id="ht-name">—</div>
+  <div class="ht-district" id="ht-district">—</div>
+  <div class="ht-row">
+    <span class="ht-label">👥 Population</span>
+    <span class="ht-val" id="ht-pop">—</span>
+  </div>
+  <div class="ht-row">
+    <span class="ht-label">📐 Area</span>
+    <span class="ht-val" id="ht-area">—</span>
+  </div>
+  <div class="ht-row">
+    <span class="ht-label">♂ Male</span>
+    <span class="ht-val" id="ht-male">—</span>
+  </div>
+  <div class="ht-row">
+    <span class="ht-label">♀ Female</span>
+    <span class="ht-val" id="ht-female">—</span>
+  </div>
+  <div class="ht-row" style="margin-top:4px;">
+    <span class="ht-label">🔥 Density</span>
+    <span class="ht-val ht-density" id="ht-density">—</span>
+  </div>
+  <div class="ht-bar-wrap">
+    <div class="ht-bar-label">Relative density intensity</div>
+    <div class="ht-track"><div class="ht-fill" id="ht-bar"></div></div>
+    <div class="ht-pct" id="ht-pct"></div>
+  </div>
+</div>
+<div id="legend" style="position:fixed;bottom:30px;right:12px;">
+  <h3>🌡 Density Scale (persons/km²)</h3>
+  <div class="legend-gradient"></div>
+  <div class="legend-labels">
+    <span>Low ≈289</span>
+    <span>Medium</span>
+    <span>High ≈16,153</span>
+  </div>
+  <div class="legend-sep"></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#0000ff"></div> Very Low  (&lt;1,500)</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#00cc00"></div> Low  (1,500–4,000)</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ffff00"></div> Medium  (4,000–7,000)</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ff8800"></div> High  (7,000–11,000)</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ff0000"></div> Very High  (&gt;11,000)</div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  SECTOR DATA — 2022 CENSUS + AREA (km²)
+//  Intensity = population / area_km²
+// ═══════════════════════════════════════════
+const SECTORS = [{"name": "Bumbogo", "district": "Gasabo", "lat": -1.8878395972195676, "lon": 30.15591285549391, "population": 112899, "male": 56361, "female": 56538, "area_km2": 48.0, "density": 2352.06}, {"name": "Gatsata", "district": "Gasabo", "lat": -1.9220391544833433, "lon": 30.042284175973975, "population": 46262, "male": 24146, "female": 22116, "area_km2": 7.5, "density": 6168.27}, {"name": "Gikomero", "district": "Gasabo", "lat": -1.8748525621959402, "lon": 30.22898010165045, "population": 19630, "male": 9567, "female": 10063, "area_km2": 68.0, "density": 288.68}, {"name": "Gisozi", "district": "Gasabo", "lat": -1.9177754165021952, "lon": 30.061292291705968, "population": 75611, "male": 38995, "female": 36616, "area_km2": 14.5, "density": 5214.55}, {"name": "Jabana", "district": "Gasabo", "lat": -1.8643289654093564, "lon": 30.064033431597636, "population": 63862, "male": 31600, "female": 32262, "area_km2": 26.0, "density": 2456.23}, {"name": "Jali", "district": "Gasabo", "lat": -1.8824695780085676, "lon": 30.016591001073891, "population": 41156, "male": 20279, "female": 20877, "area_km2": 21.0, "density": 1959.81}, {"name": "Kacyiru", "district": "Gasabo", "lat": -1.937614675776615, "lon": 30.080467035625247, "population": 30036, "male": 15994, "female": 14042, "area_km2": 4.4, "density": 6826.36}, {"name": "Kimihurura", "district": "Gasabo", "lat": -1.9559734234346706, "lon": 30.08710479674903, "population": 16425, "male": 8599, "female": 7826, "area_km2": 3.5, "density": 4692.86}, {"name": "Kimironko", "district": "Gasabo", "lat": -1.9383606625145262, "lon": 30.124227847637087, "population": 61733, "male": 31721, "female": 30012, "area_km2": 8.0, "density": 7716.62}, {"name": "Kinyinya", "district": "Gasabo", "lat": -1.9089440982914425, "lon": 30.096506226681072, "population": 125400, "male": 63081, "female": 62319, "area_km2": 27.0, "density": 4644.44}, {"name": "Ndera", "district": "Gasabo", "lat": -1.9516000050361413, "lon": 30.183592795571087, "population": 95164, "male": 48058, "female": 47106, "area_km2": 48.0, "density": 1982.58}, {"name": "Nduba", "district": "Gasabo", "lat": -1.8511778131055507, "lon": 30.112726006100334, "population": 68424, "male": 33609, "female": 34815, "area_km2": 48.0, "density": 1425.5}, {"name": "Remera", "district": "Gasabo", "lat": -1.9475558752034203, "lon": 30.106076321764874, "population": 38648, "male": 20300, "female": 18348, "area_km2": 5.5, "density": 7026.91}, {"name": "Rusororo", "district": "Gasabo", "lat": -1.9244287979506112, "lon": 30.253735065121194, "population": 61787, "male": 30812, "female": 30975, "area_km2": 46.0, "density": 1343.2}, {"name": "Rutunga", "district": "Gasabo", "lat": -1.8251311165077482, "lon": 30.174448184136452, "population": 22468, "male": 10865, "female": 11603, "area_km2": 25.0, "density": 898.72}, {"name": "Gahanga", "district": "Kicukiro", "lat": -2.031605327423847, "lon": 30.10965308562146, "population": 79082, "male": 40127, "female": 38955, "area_km2": 39.0, "density": 2027.74}, {"name": "Gatenga", "district": "Kicukiro", "lat": -1.998173221916602, "lon": 30.082892308433316, "population": 67084, "male": 34465, "female": 32619, "area_km2": 6.0, "density": 11180.67}, {"name": "Gikondo", "district": "Kicukiro", "lat": -1.9696974088083152, "lon": 30.083331107444683, "population": 19803, "male": 11383, "female": 8420, "area_km2": 3.0, "density": 6601.0}, {"name": "Kagarama", "district": "Kicukiro", "lat": -1.9924112215006176, "lon": 30.113394737477222, "population": 21277, "male": 10839, "female": 10438, "area_km2": 3.2, "density": 6649.06}, {"name": "Kanombe", "district": "Kicukiro", "lat": -1.997717333088417, "lon": 30.144965060189406, "population": 72346, "male": 36321, "female": 36025, "area_km2": 32.0, "density": 2260.81}, {"name": "Kicukiro", "district": "Kicukiro", "lat": -1.9718150864969743, "lon": 30.097161976344182, "population": 14039, "male": 7328, "female": 6711, "area_km2": 2.8, "density": 5013.93}, {"name": "Kigarama", "district": "Kicukiro", "lat": -1.9875211902506749, "lon": 30.064586034418028, "population": 63153, "male": 32243, "female": 30910, "area_km2": 14.0, "density": 4510.93}, {"name": "Masaka", "district": "Kicukiro", "lat": -2.022258481843437, "lon": 30.203161066629946, "population": 78788, "male": 38739, "female": 40049, "area_km2": 36.0, "density": 2188.56}, {"name": "Niboye", "district": "Kicukiro", "lat": -1.9763543281896432, "lon": 30.113824360705735, "population": 26912, "male": 13652, "female": 13260, "area_km2": 5.0, "density": 5382.4}, {"name": "Nyarugunga", "district": "Kicukiro", "lat": -1.9744724743251822, "lon": 30.157992138426494, "population": 49247, "male": 24018, "female": 25229, "area_km2": 6.5, "density": 7576.46}, {"name": "Gitega", "district": "Nyarugenge", "lat": -1.9566020864170923, "lon": 30.056500434947168, "population": 26668, "male": 13699, "female": 12969, "area_km2": 3.0, "density": 8889.33}, {"name": "Kanyinya", "district": "Nyarugenge", "lat": -1.9178237262838707, "lon": 30.002531993956383, "population": 31026, "male": 15776, "female": 15250, "area_km2": 18.0, "density": 1723.67}, {"name": "Kigali", "district": "Nyarugenge", "lat": -1.979170862745093, "lon": 30.018960372922947, "population": 61499, "male": 32124, "female": 29375, "area_km2": 9.5, "density": 6473.58}, {"name": "Kimisagara", "district": "Nyarugenge", "lat": -1.952943294497402, "lon": 30.046106988047086, "population": 56534, "male": 28905, "female": 27629, "area_km2": 3.5, "density": 16152.57}, {"name": "Mageregere", "district": "Nyarugenge", "lat": -2.0419195557428793, "lon": 30.036035681001924, "population": 59747, "male": 34038, "female": 25709, "area_km2": 54.0, "density": 1106.43}, {"name": "Muhima", "district": "Nyarugenge", "lat": -1.9380178562390142, "lon": 30.060340880926958, "population": 22531, "male": 12286, "female": 10245, "area_km2": 2.0, "density": 11265.5}, {"name": "Nyakabanda", "district": "Nyarugenge", "lat": -1.9695177602363856, "lon": 30.045047896043627, "population": 29580, "male": 14752, "female": 14828, "area_km2": 2.5, "density": 11832.0}, {"name": "Nyamirambo", "district": "Nyarugenge", "lat": -1.9925849120639896, "lon": 30.04327138516635, "population": 55315, "male": 27838, "female": 27477, "area_km2": 6.5, "density": 8510.0}, {"name": "Nyarugenge", "district": "Nyarugenge", "lat": -1.9568159955617261, "lon": 30.064279730725048, "population": 16665, "male": 8806, "female": 7859, "area_km2": 3.0, "density": 5555.0}, {"name": "Rwezamenyo", "district": "Nyarugenge", "lat": -1.9712517655564739, "lon": 30.052648197056726, "population": 14754, "male": 7555, "female": 7199, "area_km2": 1.8, "density": 8196.67}];
+
+// ── Normalise densities to [0, 1] for Leaflet.heat max scale
+const densities  = SECTORS.map(s => s.density);
+const minDensity = Math.min(...densities);
+const maxDensity = Math.max(...densities);
+
+function normalise(d) {
+  return (d - minDensity) / (maxDensity - minDensity);
+}
+
+// ── Build heatmap points: [lat, lon, intensity]
+//    intensity = population / area_km²  (normalised)
+const heatPoints = SECTORS.map(s => [s.lat, s.lon, normalise(s.density)]);
+
+// ═══════════════════════════
+//  MAP INITIALISATION
+// ═══════════════════════════
+const map = L.map('map', { zoomControl: true }).setView([-1.96, 30.10], 12);
+
+// Base layers
+const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors',
+  maxZoom: 19
+});
+
+const satelliteLayer = L.tileLayer(
+  'https://mt1.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}',
+  { attribution: '© Google Maps', maxZoom: 20 }
+);
+
+const darkLayer = L.tileLayer(
+  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  { attribution: '© Carto', maxZoom: 19 }
+);
+
+darkLayer.addTo(map);   // default = dark
+
+// ── Heatmap layer
+let heatLayer = L.heatLayer(heatPoints, {
+  radius: 38,
+  blur: 28,
+  maxZoom: 20,
+  max: 1.0,
+  minOpacity: 0.35,
+  gradient: {
+    0.00: '#0000ff',
+    0.18: '#00aaff',
+    0.35: '#00ff88',
+    0.55: '#ffff00',
+    0.75: '#ff8800',
+    1.00: '#ff0000'
+  }
+}).addTo(map);
+
+// ═══════════════════════════
+//  SECTOR BOUNDARIES (inline polygon approximations via circles & GeoJSON markers)
+//  We draw centroid circles styled by district colour and bind popups.
+// ═══════════════════════════
+
+const DISTRICT_COLORS = {
+  'Gasabo':    '#58a6ff',
+  'Kicukiro':  '#3fb950',
+  'Nyarugenge':'#f0883e'
+};
+
+// Boundary layer group
+const boundaryGroup = L.layerGroup().addTo(map);
+const labelGroup    = L.layerGroup().addTo(map);
+
+SECTORS.forEach(s => {
+  const col = DISTRICT_COLORS[s.district] || '#ffffff';
+  const pct  = Math.round(normalise(s.density) * 100);
+
+  // ── Circle marker at centroid
+  const marker = L.circleMarker([s.lat, s.lon], {
+    radius: 6,
+    color: col,
+    weight: 1.5,
+    fillColor: col,
+    fillOpacity: 0.55
+  });
+
+  // ── Rich popup
+  const popupHTML = `
+    <div class="popup-title">📍 ${s.name} <small style="color:#8b949e;font-size:11px;">(${s.district})</small></div>
+    <div class="popup-grid">
+      <div class="popup-item">
+        <label>👥 Total Population</label>
+        <span>${s.population.toLocaleString()}</span>
+      </div>
+      <div class="popup-item">
+        <label>📐 Area</label>
+        <span>${s.area_km2} km²</span>
+      </div>
+      <div class="popup-item">
+        <label>♂ Male</label>
+        <span>${s.male.toLocaleString()}</span>
+      </div>
+      <div class="popup-item">
+        <label>♀ Female</label>
+        <span>${s.female.toLocaleString()}</span>
+      </div>
+      <div class="popup-item" style="grid-column:1/-1">
+        <label>🔥 Population Density (intensity)</label>
+        <span class="popup-density">${s.density.toLocaleString()} persons/km²</span>
+      </div>
+    </div>
+    <div class="popup-bar">
+      <label>Density relative to max (Kimisagara = 16,153/km²)</label>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${pct}%;background:${pct > 70 ? '#ff0000' : pct > 45 ? '#ff8800' : pct > 25 ? '#ffff00' : '#00ff88'}"></div>
+      </div>
+      <span style="font-size:9px;color:#8b949e">${pct}% of max</span>
+    </div>`;
+
+  marker.bindPopup(popupHTML, { maxWidth: 290 });
+
+  // ── Hover tooltip
+  const tooltip = document.getElementById('hover-tooltip');
+  marker.on('mouseover', function(e) {
+    document.getElementById('ht-name').textContent    = s.name;
+    document.getElementById('ht-district').textContent = s.district + ' District';
+    document.getElementById('ht-pop').textContent     = s.population.toLocaleString();
+    document.getElementById('ht-area').textContent    = s.area_km2 + ' km²';
+    document.getElementById('ht-male').textContent    = s.male.toLocaleString();
+    document.getElementById('ht-female').textContent  = s.female.toLocaleString();
+    document.getElementById('ht-density').textContent = s.density.toLocaleString() + ' /km²';
+    const pct = Math.round(normalise(s.density) * 100);
+    const barColor = pct > 70 ? '#ff0000' : pct > 45 ? '#ff8800' : pct > 25 ? '#ffff00' : '#00ff88';
+    document.getElementById('ht-bar').style.width      = pct + '%';
+    document.getElementById('ht-bar').style.background = barColor;
+    document.getElementById('ht-pct').textContent      = pct + '% of max density';
+    tooltip.classList.add('visible');
+    // position near cursor
+    const mp = e.originalEvent;
+    positionTooltip(mp.clientX, mp.clientY);
+    this.setStyle({ radius: 9, weight: 2.5, fillOpacity: 0.85 });
+  });
+  marker.on('mousemove', function(e) {
+    positionTooltip(e.originalEvent.clientX, e.originalEvent.clientY);
+  });
+  marker.on('mouseout', function() {
+    tooltip.classList.remove('visible');
+    this.setStyle({ radius: 6, weight: 1.5, fillOpacity: 0.55 });
+  });
+
+  boundaryGroup.addLayer(marker);
+
+  // ── Sector name label (DivIcon)
+  const label = L.marker([s.lat, s.lon], {
+    icon: L.divIcon({
+      className: '',
+      html: `<div style="
+        font-size:9px;
+        font-weight:700;
+        color:#fff;
+        text-shadow: 0 0 3px #000, 0 0 6px #000;
+        white-space:nowrap;
+        pointer-events:none;
+        margin-top:8px;
+      ">${s.name}</div>`,
+      iconAnchor: [0, 0]
+    }),
+    interactive: false
+  });
+  labelGroup.addLayer(label);
+});
+
+// ── Tooltip positioning helper
+function positionTooltip(cx, cy) {
+  const tt = document.getElementById('hover-tooltip');
+  const W  = window.innerWidth, H = window.innerHeight;
+  const TW = 250, TH = 200;
+  const offset = 14;
+  let x = cx + offset, y = cy + offset;
+  if (x + TW > W - 10) x = cx - TW - offset;
+  if (y + TH > H - 10) y = cy - TH - offset;
+  tt.style.left = x + 'px';
+  tt.style.top  = y + 'px';
+}
+
+// ═══════════════════════════
+//  CONTROL HANDLERS
+// ═══════════════════════════
+function updateHeat() {
+  const radius  = parseInt(document.getElementById('radiusSlider').value);
+  const blur    = parseInt(document.getElementById('blurSlider').value);
+  const opacity = parseInt(document.getElementById('opacitySlider').value) / 10;
+
+  document.getElementById('radiusVal').textContent  = radius;
+  document.getElementById('blurVal').textContent    = blur;
+  document.getElementById('opacityVal').textContent = opacity.toFixed(1);
+
+  map.removeLayer(heatLayer);
+  heatLayer = L.heatLayer(heatPoints, {
+    radius,
+    blur,
+    maxZoom: 20,
+    max: 1.0,
+    minOpacity: opacity * 0.4,
+    gradient: {
+      0.00: '#0000ff',
+      0.18: '#00aaff',
+      0.35: '#00ff88',
+      0.55: '#ffff00',
+      0.75: '#ff8800',
+      1.00: '#ff0000'
+    }
+  }).addTo(map);
+}
+
+function toggleBound() {
+  const cb = document.getElementById('toggleBoundaries');
+  cb.checked ? map.addLayer(boundaryGroup) : map.removeLayer(boundaryGroup);
+}
+
+function toggleLabels() {
+  const cb = document.getElementById('toggleLabels');
+  cb.checked ? map.addLayer(labelGroup) : map.removeLayer(labelGroup);
+}
+
+let useSatellite = false;
+function toggleBasemap() {
+  useSatellite = !useSatellite;
+  if (useSatellite) {
+    map.removeLayer(darkLayer);
+    satelliteLayer.addTo(map);
+  } else {
+    map.removeLayer(satelliteLayer);
+    darkLayer.addTo(map);
+  }
+  // Re-add heat on top
+  map.removeLayer(heatLayer);
+  heatLayer.addTo(map);
+}
+
+// ── Attribution
+map.attributionControl.setPrefix('Leaflet.heat | NISR 2022 Census');
+</script>
+
+</body>
+</html>
